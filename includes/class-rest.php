@@ -383,6 +383,17 @@ class AstroPress_REST {
             return new WP_Error('invalid_slug', 'Missing slug parameter', array('status' => 400));
         }
 
+        $transient_key = 'astropress_redir_' . md5(strtolower($slug));
+        $cached = get_transient($transient_key);
+        if (is_array($cached) && !empty($cached['redirect_url'])) {
+            $res = new WP_REST_Response($cached, 200);
+            $res->header('Cache-Control', 'public, max-age=300');
+            return $res;
+        }
+        if ($cached === 'none') {
+            return new WP_Error('not_found', 'No redirection found for slug', array('status' => 404));
+        }
+
         global $wpdb;
         $frontend_url = $this->core->get_frontend_url();
         $wp_hosts = $this->core->seo->get_origin_hosts();
@@ -393,10 +404,14 @@ class AstroPress_REST {
             $redirect_to = get_post_meta($post->ID, 'rank_math_redirection_url', true);
             $redirect_code = get_post_meta($post->ID, 'rank_math_redirection_type', true) ?: '301';
             if ($redirect_to) {
-                return rest_ensure_response(array(
+                $payload = array(
                     'redirect_url'  => str_replace($wp_hosts, $frontend_url, $redirect_to),
                     'redirect_type' => (int) $redirect_code,
-                ));
+                );
+                set_transient($transient_key, $payload, 300);
+                $res = new WP_REST_Response($payload, 200);
+                $res->header('Cache-Control', 'public, max-age=300');
+                return $res;
             }
         }
 
@@ -416,10 +431,14 @@ class AstroPress_REST {
                             $pattern = trim(isset($source_item['pattern']) ? $source_item['pattern'] : '', '/');
                             $comparison = isset($source_item['comparison']) ? $source_item['comparison'] : 'exact';
                             if ($comparison === 'exact' && strcasecmp($pattern, $slug) === 0) {
-                                return rest_ensure_response(array(
+                                $payload = array(
                                     'redirect_url'  => str_replace($wp_hosts, $frontend_url, $row['url_to']),
                                     'redirect_type' => (int) ($row['header_code'] ?: 301),
-                                ));
+                                );
+                                set_transient($transient_key, $payload, 300);
+                                $res = new WP_REST_Response($payload, 200);
+                                $res->header('Cache-Control', 'public, max-age=300');
+                                return $res;
                             }
                         }
                     }
@@ -427,6 +446,7 @@ class AstroPress_REST {
             }
         }
 
+        set_transient($transient_key, 'none', 60);
         return new WP_Error('not_found', 'No redirection found for slug', array('status' => 404));
     }
 
