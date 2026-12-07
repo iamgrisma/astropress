@@ -493,16 +493,22 @@ class AstroPress_Warmer {
                 $path = '/' . ltrim($stripped_path, '/');
             }
 
+            $secret = method_exists($this->core, 'get_secret') ? $this->core->get_secret() : '';
+            $warm_headers = array(
+                'User-Agent'      => 'AstroPress-Cache-Warmer/' . ASTROPRESS_VERSION,
+                'Accept'          => 'text/html,application/xhtml+xml,application/xml',
+                'Accept-Encoding' => 'gzip, deflate, br',
+            );
+            if (!empty($secret)) {
+                $warm_headers['x-revalidate-secret'] = $secret;
+            }
+
             $start_time = microtime(true);
             $response = wp_remote_get($full_url, array(
                 'timeout'     => 12,
                 'blocking'    => true,
                 'sslverify'   => (bool) apply_filters('astropress_sslverify', true),
-                'headers'     => array(
-                    'User-Agent'      => 'AstroPress-Cache-Warmer/' . ASTROPRESS_VERSION,
-                    'Accept'          => 'text/html,application/xhtml+xml,application/xml',
-                    'Accept-Encoding' => 'gzip, deflate, br',
-                ),
+                'headers'     => $warm_headers,
             ));
             $duration = round((microtime(true) - $start_time) * 1000);
 
@@ -538,16 +544,21 @@ class AstroPress_Warmer {
 
                 // If Cloudflare returned 404 or server error, retry once with bypass headers to bust stale edge micro-cache
                 if ($code === 404 || $code >= 500) {
+                    $bypass_headers = array(
+                        'User-Agent'    => 'AstroPress-WP-Cache-Warmer/' . ASTROPRESS_VERSION,
+                        'Accept'        => 'text/html,application/xhtml+xml,application/xml',
+                        'Pragma'        => 'no-cache',
+                        'Cache-Control' => 'no-cache',
+                    );
+                    if (!empty($secret)) {
+                        $bypass_headers['x-revalidate-secret'] = $secret;
+                        $bypass_headers['x-astropress-warmer'] = '1';
+                    }
                     $bypass_res = wp_remote_get($full_url, array(
                         'timeout'   => 12,
                         'blocking'  => true,
                         'sslverify' => true,
-                        'headers'   => array(
-                            'User-Agent'    => 'AstroPress-WP-Cache-Warmer/' . ASTROPRESS_VERSION,
-                            'Accept'        => 'text/html,application/xhtml+xml,application/xml',
-                            'Pragma'        => 'no-cache',
-                            'Cache-Control' => 'no-cache',
-                        ),
+                        'headers'   => $bypass_headers,
                     ));
                     if (!is_wp_error($bypass_res)) {
                         $retry_code = wp_remote_retrieve_response_code($bypass_res);

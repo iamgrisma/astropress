@@ -5,7 +5,7 @@ Tags: headless, astro, cloudflare pages, cloudflare workers, cloudflare r2, webp
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2.5.4
+Stable tag: 2.5.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,6 +34,11 @@ It seamlessly combines:
 4. Activate the plugin and navigate to **AstroPress** in the admin sidebar.
 
 == Changelog ==
+
+= 2.5.5 =
+* REST Redirection Transient Cache: Caches Rank Math `/astropress/v1/redirection` lookups in WordPress transients (`300s` for matches, `60s` negative cache on missing slugs) with `Cache-Control: public, max-age=300` to cut redundant DB queries.
+* Warmer Auth Sync: Attaches `x-revalidate-secret` (and `x-astropress-warmer: 1` on bypass retries) to `AstroPress_Warmer` HTTP subrequests so authenticated warmup requests bypass edge scraper shields cleanly.
+* Version Sync: Aligned `AstroPress::VERSION` and `AstroPress::ASTROPRESS_VERSION` constants cleanly with `v2.5.5`.
 
 = 2.5.4 =
 * Codebase Consolidation & Deduplication: Deduplicated shared cache invalidation, Cloudflare/R2 admin AJAX handlers, SEO head renderers, admin JS utilities, and CSS rules.
